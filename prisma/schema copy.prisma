@@ -1,0 +1,63 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  tokens    Token[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  stores    Store[]
+  tokens    Token[]
+}
+
+model Store {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  url          String?
+  logo         String?
+  description  String?
+  category     String?
+  couponsCount Int      @default(0)
+  userId       String
+  coupons      Coupon[]
+  user         User     @relation(fields: [userId], references: [id])
+}
+
+model Coupon {
+  id          String   @id @default(cuid())
+  title       String
+  code        String
+  discount    String
+  description String?
+  storeId     String
+  active      Boolean  @default(true)
+  clickCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+  storeRef    Store    @relation(fields: [storeId], references: [id])
+}
+
+model Token {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  type      String
+  adminId   String?
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  admin     Admin?   @relation(fields: [adminId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+}
