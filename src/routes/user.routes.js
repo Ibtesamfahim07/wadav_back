@@ -56,4 +56,26 @@ router.get('/stores', protect, async (req, res) => {
   }
 });
 
+// === GET ALL CATEGORIES (for dropdown) ===
+router.get('/categories', protect, async (req, res) => {
+  try {
+    console.log('[Categories] Fetching categories for user:', req.user.id);
+    
+    const categories = await prisma.category.findMany({
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+    
+    console.log('[Categories] Found', categories.length, 'categories');
+    success(res, categories, 200);
+  } catch (err) {
+    console.error('[Categories] Error:', err);
+    error(res, err.message || 'Failed to fetch categories', 500);
+  }
+});
+
 export default router;

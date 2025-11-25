@@ -798,18 +798,26 @@ export const getAllCoupons = async () => {
   });
 };
 
+// In src/services/admin.service.js
+// Replace your updateCouponAdmin and createCouponAdmin functions with these:
+
+// In createCouponAdmin function
 export const createCouponAdmin = async (data) => {
-  const { code, storeId } = data;
+  const { code, storeId, expiryDate, verified, ...rest } = data;
   
-  // Check if coupon code already exists for this store
   const existing = await prisma.coupon.findFirst({
     where: { code, storeId },
   });
   if (existing) throw new Error('Coupon code already exists for this store');
 
-  // Create the coupon
   const coupon = await prisma.coupon.create({
-    data,
+    data: {
+      ...rest,
+      code,
+      storeId,
+      expiryDate: expiryDate ? new Date(expiryDate) : null,
+      verified: verified ?? false,  // NEW FIELD
+    },
     include: { 
       storeRef: {
         select: {
@@ -824,7 +832,6 @@ export const createCouponAdmin = async (data) => {
     },
   });
 
-  // Increment store coupon count
   await prisma.store.update({
     where: { id: storeId },
     data: { couponsCount: { increment: 1 } },
@@ -833,11 +840,11 @@ export const createCouponAdmin = async (data) => {
   return coupon;
 };
 
+// In updateCouponAdmin function
 export const updateCouponAdmin = async (id, data) => {
   const coupon = await prisma.coupon.findUnique({ where: { id } });
   if (!coupon) throw new Error('Coupon not found');
 
-  // Check if code conflicts with another coupon in the same store
   if (data.code && data.code !== coupon.code) {
     const conflict = await prisma.coupon.findFirst({
       where: { 
@@ -849,9 +856,17 @@ export const updateCouponAdmin = async (id, data) => {
     if (conflict) throw new Error('Coupon code already exists');
   }
 
+  const { expiryDate, verified, ...rest } = data;
+
   return await prisma.coupon.update({
     where: { id },
-    data,
+    data: {
+      ...rest,
+      ...(expiryDate !== undefined && {
+        expiryDate: expiryDate ? new Date(expiryDate) : null,
+      }),
+      ...(verified !== undefined && { verified }),  // NEW FIELD
+    },
     include: { 
       storeRef: {
         select: {
@@ -878,4 +893,456 @@ export const deleteCouponAdmin = async (id) => {
     where: { id: coupon.storeId },
     data: { couponsCount: { decrement: 1 } },
   });
+};
+
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// SITE SETTINGS SERVICES
+// ════════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Get Site Settings
+ */
+export const getSiteSettings = async () => {
+  let settings = await prisma.siteSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  // If no settings exist, create default
+  if (!settings) {
+    settings = await prisma.siteSettings.create({
+      data: {
+        siteTitle: 'CouponHub',
+        siteDescription: 'Find the best coupons and deals',
+        affiliateDisclaimer: 'We may earn a commission from purchases made through our links.',
+        pageMeta: {
+          home: { title: '', description: '', keywords: '' },
+          stores: { title: '', description: '', keywords: '' },
+          blog: { title: '', description: '', keywords: '' },
+          about: { title: '', description: '', keywords: '' },
+          contact: { title: '', description: '', keywords: '' },
+        },
+        categoryContent: {
+          fashion: { description: '', featuredStores: [], relatedCategories: [] },
+          electronics: { description: '', featuredStores: [], relatedCategories: [] },
+          beauty: { description: '', featuredStores: [], relatedCategories: [] },
+        },
+      },
+    });
+  }
+
+  // Transform for frontend
+  return {
+    siteTitle: settings.siteTitle || '',
+    siteDescription: settings.siteDescription || '',
+    affiliateDisclaimer: settings.affiliateDisclaimer || '',
+    socialMedia: {
+      facebook: settings.socialFacebook || '',
+      instagram: settings.socialInstagram || '',
+      twitter: settings.socialTwitter || '',
+    },
+    pageMeta: settings.pageMeta || {},
+    categoryContent: settings.categoryContent || {},
+  };
+};
+
+/**
+ * Update Site Settings
+ */
+export const updateSiteSettings = async (data) => {
+  const { socialMedia, pageMeta, categoryContent, ...mainFields } = data;
+
+  // Get existing settings
+  let settings = await prisma.siteSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  const updateData = {
+    ...mainFields,
+    ...(socialMedia && {
+      socialFacebook: socialMedia.facebook || null,
+      socialInstagram: socialMedia.instagram || null,
+      socialTwitter: socialMedia.twitter || null,
+    }),
+    ...(pageMeta && { pageMeta }),
+    ...(categoryContent && { categoryContent }),
+  };
+
+  if (settings) {
+    // Update existing
+    settings = await prisma.siteSettings.update({
+      where: { id: settings.id },
+      data: updateData,
+    });
+  } else {
+    // Create new
+    settings = await prisma.siteSettings.create({
+      data: updateData,
+    });
+  }
+
+  // Transform for frontend
+  return {
+    siteTitle: settings.siteTitle || '',
+    siteDescription: settings.siteDescription || '',
+    affiliateDisclaimer: settings.affiliateDisclaimer || '',
+    socialMedia: {
+      facebook: settings.socialFacebook || '',
+      instagram: settings.socialInstagram || '',
+      twitter: settings.socialTwitter || '',
+    },
+    pageMeta: settings.pageMeta || {},
+    categoryContent: settings.categoryContent || {},
+  };
+};
+
+// ════════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE SETTINGS SERVICES
+// ════════════════════════════════════════════════════════════════════════════════
+
+/**
+ * Get Homepage Settings
+ */
+export const getHomepageSettings = async () => {
+  let settings = await prisma.homepageSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  // If no settings exist, create default
+  if (!settings) {
+    settings = await prisma.homepageSettings.create({
+      data: {
+        heroTitle: 'Online Coupons and Promo Codes',
+        topCouponsTitle: "Today's Top Coupons and Discount Codes",
+        topCouponsDescription: 'Wadav.com is where all the coupons and deals come along, discover the extraordinary things that may include deal in coupons.',
+        maxCouponsDisplay: 10,
+        featuredArticlesTitle: 'Featured Articles',
+        topStoresTitle: 'Our Top Stores',
+        popularStoresTitle: 'Popular Stores',
+        showAlphabeticalIndex: true,
+        alphabeticalIndexTitle: 'Coupon Stores by Letter:',
+      },
+    });
+  }
+
+  // Transform for frontend
+  return {
+    heroTitle: settings.heroTitle || '',
+    heroStoreIds: settings.heroStoreIds || [],
+    topCouponsTitle: settings.topCouponsTitle || '',
+    topCouponsDescription: settings.topCouponsDescription || '',
+    maxCouponsDisplay: settings.maxCouponsDisplay || 10,
+    featuredCouponIds: settings.featuredCouponIds || [],
+    featuredArticlesTitle: settings.featuredArticlesTitle || '',
+    featuredBlogPostIds: settings.featuredBlogPostIds || [],
+    featuredStoreIds: settings.featuredStoreIds || [],
+    topStoresTitle: settings.topStoresTitle || '',
+    topStoreIds: settings.topStoreIds || [],
+    popularStoresTitle: settings.popularStoresTitle || '',
+    popularStoreIds: settings.popularStoreIds || [],
+    showAlphabeticalIndex: settings.showAlphabeticalIndex ?? true,
+    alphabeticalIndexTitle: settings.alphabeticalIndexTitle || '',
+  };
+};
+
+/**
+ * Update Homepage Settings
+ */
+export const updateHomepageSettings = async (data) => {
+  // Get existing settings
+  let settings = await prisma.homepageSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  if (settings) {
+    // Update existing
+    settings = await prisma.homepageSettings.update({
+      where: { id: settings.id },
+      data,
+    });
+  } else {
+    // Create new
+    settings = await prisma.homepageSettings.create({
+      data,
+    });
+  }
+
+  // Transform for frontend
+  return {
+    heroTitle: settings.heroTitle || '',
+    heroStoreIds: settings.heroStoreIds || [],
+    topCouponsTitle: settings.topCouponsTitle || '',
+    topCouponsDescription: settings.topCouponsDescription || '',
+    maxCouponsDisplay: settings.maxCouponsDisplay || 10,
+    featuredCouponIds: settings.featuredCouponIds || [],
+    featuredArticlesTitle: settings.featuredArticlesTitle || '',
+    featuredBlogPostIds: settings.featuredBlogPostIds || [],
+    featuredStoreIds: settings.featuredStoreIds || [],
+    topStoresTitle: settings.topStoresTitle || '',
+    topStoreIds: settings.topStoreIds || [],
+    popularStoresTitle: settings.popularStoresTitle || '',
+    popularStoreIds: settings.popularStoreIds || [],
+    showAlphabeticalIndex: settings.showAlphabeticalIndex ?? true,
+    alphabeticalIndexTitle: settings.alphabeticalIndexTitle || '',
+  };
+};
+
+/**
+ * Get Homepage Data (Public API - with populated data)
+ */
+export const getHomepageData = async () => {
+  const settings = await getHomepageSettings();
+  
+  // Get featured stores
+  let heroStores = [];
+  if (settings.heroStoreIds?.length > 0) {
+    heroStores = await prisma.store.findMany({
+      where: { id: { in: settings.heroStoreIds } },
+      select: { id: true, name: true, slug: true, logo: true, url: true },
+    });
+  } else {
+    heroStores = await prisma.store.findMany({
+      take: 8,
+      select: { id: true, name: true, slug: true, logo: true, url: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  // Get featured coupons
+  let featuredCoupons = [];
+  if (settings.featuredCouponIds?.length > 0) {
+    featuredCoupons = await prisma.coupon.findMany({
+      where: { id: { in: settings.featuredCouponIds }, active: true },
+      include: {
+        storeRef: { select: { id: true, name: true, slug: true, logo: true } },
+      },
+      take: settings.maxCouponsDisplay,
+    });
+  } else {
+    featuredCoupons = await prisma.coupon.findMany({
+      where: { active: true },
+      include: {
+        storeRef: { select: { id: true, name: true, slug: true, logo: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: settings.maxCouponsDisplay,
+    });
+  }
+
+  // Get featured articles
+  let featuredArticles = [];
+  if (settings.featuredBlogPostIds?.length > 0) {
+    const postIds = settings.featuredBlogPostIds.map(id => parseInt(id));
+    featuredArticles = await prisma.blogPost.findMany({
+      where: { postId: { in: postIds }, status: 'published' },
+      include: {
+        author: { select: { authorId: true, fullName: true, profilePic: true } },
+        primaryCategory: { select: { categoryId: true, name: true, slug: true } },
+      },
+      take: 3,
+    });
+  } else {
+    featuredArticles = await prisma.blogPost.findMany({
+      where: { status: 'published' },
+      include: {
+        author: { select: { authorId: true, fullName: true, profilePic: true } },
+        primaryCategory: { select: { categoryId: true, name: true, slug: true } },
+      },
+      orderBy: { publishDate: 'desc' },
+      take: 3,
+    });
+  }
+
+  // Get top stores
+  let topStores = [];
+  if (settings.topStoreIds?.length > 0) {
+    topStores = await prisma.store.findMany({
+      where: { id: { in: settings.topStoreIds } },
+      select: { id: true, name: true, slug: true, couponsCount: true },
+    });
+  } else {
+    topStores = await prisma.store.findMany({
+      take: 8,
+      select: { id: true, name: true, slug: true, couponsCount: true },
+      orderBy: { couponsCount: 'desc' },
+    });
+  }
+
+  // Get popular stores
+  let popularStores = [];
+  if (settings.popularStoreIds?.length > 0) {
+    popularStores = await prisma.store.findMany({
+      where: { id: { in: settings.popularStoreIds } },
+      select: { id: true, name: true, slug: true, couponsCount: true },
+    });
+  } else {
+    popularStores = await prisma.store.findMany({
+      select: { id: true, name: true, slug: true, couponsCount: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
+  return {
+    settings,
+    heroStores,
+    featuredCoupons,
+    featuredArticles,
+    topStores,
+    popularStores,
+  };
+};
+
+// ════════════════════════════════════════════════════════════════════════════════
+// CATEGORY SERVICES - Add to end of admin.service.js
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const getAllCategories = async (search) => {
+  return await prisma.category.findMany({
+    where: search ? {
+      OR: [
+        { name: { contains: search, mode: 'insensitive' } },
+        { slug: { contains: search, mode: 'insensitive' } },
+      ],
+    } : {},
+    orderBy: { name: 'asc' },
+  });
+};
+
+export const getCategoryById = async (id) => {
+  return await prisma.category.findUnique({
+    where: { id },
+  });
+};
+
+export const createCategory = async (data) => {
+  const { name, slug } = data;
+
+  // Check if name or slug already exists
+  const existing = await prisma.category.findFirst({
+    where: { OR: [{ name }, { slug }] },
+  });
+  if (existing) throw new Error('Category name or slug already exists');
+
+  return await prisma.category.create({ data });
+};
+
+export const updateCategory = async (id, data) => {
+  const category = await prisma.category.findUnique({ where: { id } });
+  if (!category) throw new Error('Category not found');
+
+  // Check if name or slug conflicts with another category
+  if (data.name || data.slug) {
+    const conflict = await prisma.category.findFirst({
+      where: {
+        OR: [{ name: data.name }, { slug: data.slug }],
+        id: { not: id },
+      },
+    });
+    if (conflict) throw new Error('Category name or slug already taken');
+  }
+
+  return await prisma.category.update({
+    where: { id },
+    data,
+  });
+};
+
+export const deleteCategory = async (id) => {
+  const category = await prisma.category.findUnique({ where: { id } });
+  if (!category) throw new Error('Category not found');
+
+  await prisma.category.delete({ where: { id } });
+};
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// NAVBAR SETTINGS SERVICES
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const getNavBarSettings = async () => {
+  let settings = await prisma.navBarSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  // If no settings exist, create default
+  if (!settings) {
+    settings = await prisma.navBarSettings.create({
+      data: {
+        navbarData: {
+          company: {
+            id: 'company',
+            title: 'Company',
+            order: 1,
+            items: [
+              { id: '1', label: 'About Dealhub', order: 1 },
+              { id: '2', label: 'Contact Us', order: 2 },
+              { id: '3', label: 'Privacy Policy', order: 3 },
+              { id: '4', label: 'Term Of Use', order: 4 },
+              { id: '5', label: 'Blog', order: 5 },
+            ],
+          },
+          specialEvents: {
+            id: 'specialEvents',
+            title: 'Special Events',
+            order: 2,
+            items: [
+              { id: '6', label: 'Halloween', order: 1 },
+              { id: '7', label: "Mother's Day", order: 2 },
+              { id: '8', label: 'Labor Day', order: 3 },
+              { id: '9', label: "Father's Day", order: 4 },
+              { id: '10', label: 'Black Friday', order: 5 },
+              { id: '11', label: 'Cyber Monday', order: 6 },
+              { id: '12', label: 'Christmas', order: 7 },
+            ],
+          },
+          resources: {
+            id: 'resources',
+            title: 'Resources',
+            order: 3,
+            items: [
+              { id: '13', label: 'Careers', order: 1 },
+              { id: '14', label: 'Media Kit', order: 2 },
+              { id: '15', label: 'Dealhub For Students', order: 3 },
+              { id: '16', label: 'Student Discounts', order: 4 },
+              { id: '17', label: 'Military Discounts', order: 5 },
+            ],
+          },
+          popularCategories: {
+            id: 'popularCategories',
+            title: 'Popular Categories',
+            order: 4,
+            items: [
+              { id: '18', label: 'Fashion', order: 1 },
+              { id: '19', label: 'Electronics', order: 2 },
+              { id: '20', label: 'Travel', order: 3 },
+              { id: '21', label: 'Food & Dining', order: 4 },
+            ],
+          },
+        },
+      },
+    });
+  }
+
+  return settings.navbarData;
+};
+
+// ADD THIS FUNCTION:
+export const updateNavBarSettings = async (navbarData) => {
+  let settings = await prisma.navBarSettings.findFirst({
+    orderBy: { id: 'desc' },
+  });
+
+  if (settings) {
+    settings = await prisma.navBarSettings.update({
+      where: { id: settings.id },
+      data: { navbarData },
+    });
+  } else {
+    settings = await prisma.navBarSettings.create({
+      data: { navbarData },
+    });
+  }
+
+  return settings.navbarData;
 };

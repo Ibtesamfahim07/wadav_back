@@ -228,3 +228,133 @@ export const validateContentFormat = (content) => {
 
   return { valid: false, type: null };
 };
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// SITE SETTINGS SCHEMAS
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const updateSiteSettingsSchema = z.object({
+  siteTitle: z.string().min(1, 'Site title is required').optional(),
+  siteDescription: z.string().min(1, 'Site description is required').optional(),
+  affiliateDisclaimer: z.string().optional(),
+  socialMedia: z.object({
+    facebook: z.string().url().optional().or(z.literal('')),
+    instagram: z.string().url().optional().or(z.literal('')),
+    twitter: z.string().url().optional().or(z.literal('')),
+  }).optional(),
+  pageMeta: z.object({
+    home: z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+    }).optional(),
+    stores: z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+    }).optional(),
+    blog: z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+    }).optional(),
+    about: z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+    }).optional(),
+    contact: z.object({
+      title: z.string().optional(),
+      description: z.string().optional(),
+      keywords: z.string().optional(),
+    }).optional(),
+  }).optional(),
+  categoryContent: z.object({
+    fashion: z.object({
+      description: z.string().optional(),
+      featuredStores: z.array(z.string()).optional(),
+      relatedCategories: z.array(z.string()).optional(),
+    }).optional(),
+    electronics: z.object({
+      description: z.string().optional(),
+      featuredStores: z.array(z.string()).optional(),
+      relatedCategories: z.array(z.string()).optional(),
+    }).optional(),
+    beauty: z.object({
+      description: z.string().optional(),
+      featuredStores: z.array(z.string()).optional(),
+      relatedCategories: z.array(z.string()).optional(),
+    }).optional(),
+  }).optional(),
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE SETTINGS SCHEMAS
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const updateHomepageSettingsSchema = z.object({
+  // Hero Section
+  heroTitle: z.string().max(255).optional(),
+  heroStoreIds: z.array(z.string()).optional(),
+  
+  // Today's Top Coupons Section
+  topCouponsTitle: z.string().max(255).optional(),
+  topCouponsDescription: z.string().optional(),
+  maxCouponsDisplay: z.coerce.number().int().min(1).max(100).optional(),
+  featuredCouponIds: z.array(z.string()).optional(),
+  
+  // Featured Articles Section
+  featuredArticlesTitle: z.string().max(255).optional(),
+  featuredBlogPostIds: z.array(z.string()).optional(),
+  
+  // Store Sections
+  featuredStoreIds: z.array(z.string()).optional(),
+  topStoresTitle: z.string().max(255).optional(),
+  topStoreIds: z.array(z.string()).optional(),
+  popularStoresTitle: z.string().max(255).optional(),
+  popularStoreIds: z.array(z.string()).optional(),
+  
+  // Alphabetical Index
+  showAlphabeticalIndex: z.boolean().optional(),
+  alphabeticalIndexTitle: z.string().max(255).optional(),
+});
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// NAVBAR SETTINGS SCHEMAS
+// ════════════════════════════════════════════════════════════════════════════════
+
+// Schema for a single navigation item
+const navItemSchema = z.object({
+  id: z.string(),
+  label: z.string().min(1, 'Label is required'),
+  order: z.number().int().positive(),
+});
+
+// Schema for a navigation section
+const navSectionSchema = z.object({
+  id: z.string(),
+  title: z.string().min(1, 'Title is required'),
+  order: z.number().int().positive(),
+  items: z.array(navItemSchema),
+});
+
+// Schema for the entire navbar structure
+// Uses z.record() to allow dynamic keys (future-proof)
+export const updateNavBarSettingsSchema = z.record(
+  z.string(), // section key (company, specialEvents, etc.)
+  navSectionSchema // section data
+).refine(
+  (data) => Object.keys(data).length > 0,
+  'At least one section is required'
+);
+
+// Alternative: If you want to validate specific sections exist
+export const updateNavBarSettingsSchemaStrict = z.object({
+  company: navSectionSchema.optional(),
+  specialEvents: navSectionSchema.optional(),
+  resources: navSectionSchema.optional(),
+  popularCategories: navSectionSchema.optional(),
+}).passthrough();

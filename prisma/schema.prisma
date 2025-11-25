@@ -1,4 +1,4 @@
-
+// prisma/schema.prisma
 
 generator client {
   provider = "prisma-client-js"
@@ -26,36 +26,91 @@ model User {
   tokens    Token[]
 }
 
+model PromoHistoryTemplate {
+  id           Int      @id @default(autoincrement())
+  templateText String   @map("template_text") @db.Text
+  displayOrder Int      @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("promo_history_templates")
+}
+
+model ContentHeading {
+  id          Int      @id @default(autoincrement())
+  headingText String   @map("heading_text") @db.VarChar(255)
+  sectionType String   @map("section_type") @db.VarChar(50)
+  displayOrder Int     @map("display_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("content_headings")
+}
+
+model AboutCouponDescription {
+  id              Int      @id @default(autoincrement())
+  descriptionText String   @map("description_text") @db.Text
+  displayOrder    Int      @map("display_order")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@map("about_coupon_descriptions")
+}
+
+model SiteMetadata {
+  id        Int      @id @default(autoincrement())
+  metaKey   String   @unique @map("meta_key") @db.VarChar(100)
+  metaValue String   @map("meta_value") @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_metadata")
+}
+
+// Update Store model - REMOVE these fields:
+// aboutCouponDescriptions Json?  @map("about_coupon_descriptions")
+// contentHeadings       Json?    @map("content_headings")
+// promoHistoryTemplates Json?    @map("promo_history_templates")
+
 model Store {
-  id                  String   @id @default(cuid())
-  name                String   @unique
-  slug                String   @unique
-  url                 String?
-  logo                String?
-  description         String?
-  category            String?
-  couponsCount        Int      @default(0)
-  aboutStore          String?
-  howToApply          String?
-  whyChoose           String?
-  faqs                Json?    // [{ question: "...", answer: "..." }]
-  similarStores       Json?    // ["Store A", "Store B"]
-  popularCoupons      String?
-  trustContent        String?
-  customerSavings     String?
-  verifiedSavings     String?
-  competitorPricing   String?
-  priceComparison     Json?    // [{ item, withCoupon, withoutCoupon, savings }]
-  expertTips          String?
-  benefits            String?
-  whyUseCoupons       String?
-  userId              String
-  coupons             Coupon[]
-  user                User     @relation(fields: [userId], references: [id])
+  id                    String   @id @default(cuid())
+  name                  String   @unique
+  slug                  String   @unique
+  url                   String?
+  logo                  String?
+  description           String?
+  category              String?
+  couponsCount          Int      @default(0)
+  
+  // About Store Content
+  aboutStore            String?  @db.Text
+  howToApply            String?  @db.Text
+  whyChoose             String?  @db.Text
+  expertTips            String?  @db.Text
+  benefits              String?  @db.Text
+  whyUseCoupons         String?  @db.Text
+  trustContent          String?  @db.Text
+  customerSavings       String?  @db.Text
+  verifiedSavings       String?  @db.Text
+  competitorPricing     String?  @db.Text
+  
+  // Company Details (user input - can be blank)
+  founder               String?
+  foundedDate           String?
+  phone                 String?
+  officeLocation        String?
+  
+  // JSON Fields
+  faqs                  Json?
+  similarStores         Json?
+  priceComparison       Json?
+  
+  userId                String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  coupons               Coupon[]
+  user                  User     @relation(fields: [userId], references: [id])
 
   @@index([userId])
 }
-
 
 model Coupon {
   id          String   @id @default(cuid())
@@ -64,13 +119,27 @@ model Coupon {
   discount    String
   description String?
   active      Boolean  @default(true)
+  verified    Boolean  @default(false)
   clickCount  Int      @default(0)
-  expiryDate  DateTime? 
+  usageCount  Int      @default(0)
+  expiryDate  DateTime?
   createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
   storeId     String
   storeRef    Store    @relation(fields: [storeId], references: [id])
 
   @@index([storeId])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("categories")
 }
 
 model Token {
@@ -179,4 +248,58 @@ enum BlogCommentStatus {
   pending
   approved
   rejected
+}
+
+model NavBarSettings {
+  id        Int      @id @default(autoincrement())
+  navbarData Json     @map("navbar_data")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("navbar_settings")
+}
+
+model SiteSettings {
+  id                   Int      @id @default(autoincrement())
+  siteTitle            String?  @map("site_title") @db.VarChar(200)
+  siteDescription      String?  @map("site_description") @db.Text
+  affiliateDisclaimer  String?  @map("affiliate_disclaimer") @db.Text
+  socialFacebook       String?  @map("social_facebook") @db.VarChar(255)
+  socialInstagram      String?  @map("social_instagram") @db.VarChar(255)
+  socialTwitter        String?  @map("social_twitter") @db.VarChar(255)
+  pageMeta             Json?    @map("page_meta")
+  categoryContent      Json?    @map("category_content")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+model HomepageSettings {
+  id                      Int      @id @default(autoincrement())
+  
+  heroTitle               String?  @default("Online Coupons and Promo Codes") @map("hero_title") @db.VarChar(255)
+  heroStoreIds            Json?    @map("hero_store_ids")
+  
+  topCouponsTitle         String?  @default("Today's Top Coupons and Discount Codes") @map("top_coupons_title") @db.VarChar(255)
+  topCouponsDescription   String?  @map("top_coupons_description") @db.Text
+  maxCouponsDisplay       Int      @default(10) @map("max_coupons_display")
+  featuredCouponIds       Json?    @map("featured_coupon_ids")
+  
+  featuredArticlesTitle   String?  @default("Featured Articles") @map("featured_articles_title") @db.VarChar(255)
+  featuredBlogPostIds     Json?    @map("featured_blog_post_ids")
+  
+  featuredStoreIds        Json?    @map("featured_store_ids")
+  topStoresTitle          String?  @default("Our Top Stores") @map("top_stores_title") @db.VarChar(255)
+  topStoreIds             Json?    @map("top_store_ids")
+  popularStoresTitle      String?  @default("Popular Stores") @map("popular_stores_title") @db.VarChar(255)
+  popularStoreIds         Json?    @map("popular_store_ids")
+  
+  showAlphabeticalIndex   Boolean  @default(true) @map("show_alphabetical_index")
+  alphabeticalIndexTitle  String?  @default("Coupon Stores by Letter:") @map("alphabetical_index_title") @db.VarChar(255)
+  
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  @@map("homepage_settings")
 }

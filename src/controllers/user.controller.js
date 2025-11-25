@@ -61,11 +61,11 @@ export const deleteStore = async (req, res) => {
   }
 };
 
-// === ADD COUPON - UPDATED WITH EXPIRY & ACTIVE ===
+// === ADD COUPON - WITH VERIFIED ===
 export const addCoupon = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { title, code, discount, description, storeId, expiryDate, active } = req.body;
+    const { title, code, discount, description, storeId, expiryDate, active, verified } = req.body;
 
     const result = await userService.addCoupon({
       userId,
@@ -76,6 +76,7 @@ export const addCoupon = async (req, res) => {
       storeId,
       expiryDate,
       active,
+      verified,  // NEW FIELD
     });
     success(res, result, 201);
   } catch (err) {
@@ -83,12 +84,12 @@ export const addCoupon = async (req, res) => {
   }
 };
 
-// === UPDATE COUPON - UPDATED WITH EXPIRY & ACTIVE ===
+// === UPDATE COUPON - WITH VERIFIED ===
 export const updateCoupon = async (req, res) => {
   try {
     const userId = req.user.id;
     const { id } = req.params;
-    const { title, code, discount, description, storeId, expiryDate, active } = req.body;
+    const { title, code, discount, description, storeId, expiryDate, active, verified } = req.body;
 
     const result = await userService.updateCoupon({
       userId,
@@ -100,6 +101,7 @@ export const updateCoupon = async (req, res) => {
       storeId,
       expiryDate,
       active,
+      verified,  // NEW FIELD
     });
     success(res, result, 200);
   } catch (err) {

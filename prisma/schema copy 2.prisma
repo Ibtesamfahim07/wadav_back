@@ -1,0 +1,262 @@
+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  tokens    Token[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  stores    Store[]
+  tokens    Token[]
+}
+
+model Store {
+  id                  String   @id @default(cuid())
+  name                String   @unique
+  slug                String   @unique
+  url                 String?
+  logo                String?
+  description         String?
+  category            String?
+  couponsCount        Int      @default(0)
+  aboutStore          String?
+  howToApply          String?
+  whyChoose           String?
+  faqs                Json?    // [{ question: "...", answer: "..." }]
+  similarStores       Json?    // ["Store A", "Store B"]
+  popularCoupons      String?
+  trustContent        String?
+  customerSavings     String?
+  verifiedSavings     String?
+  competitorPricing   String?
+  priceComparison     Json?    // [{ item, withCoupon, withoutCoupon, savings }]
+  expertTips          String?
+  benefits            String?
+  whyUseCoupons       String?
+  userId              String
+  coupons             Coupon[]
+  user                User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+
+model Coupon {
+  id          String   @id @default(cuid())
+  title       String
+  code        String
+  discount    String
+  description String?
+  active      Boolean  @default(true)
+  verified    Boolean   @default(false)
+  clickCount  Int      @default(0)
+  expiryDate  DateTime? 
+  createdAt   DateTime @default(now())
+  storeId     String
+  storeRef    Store    @relation(fields: [storeId], references: [id])
+
+  @@index([storeId])
+}
+
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String   @unique @db.VarChar(100)
+  slug        String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("categories")
+}
+
+
+model Token {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  type      String
+  adminId   String?
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  admin     Admin?   @relation(fields: [adminId], references: [id])
+  user      User?    @relation(fields: [userId], references: [id])
+
+  @@index([adminId], map: "Token_adminId_fkey")
+  @@index([userId], map: "Token_userId_fkey")
+}
+
+model BlogAuthor {
+  authorId        Int        @id @default(autoincrement())
+  fullName        String     @db.VarChar(100)
+  email           String?    @db.VarChar(100)
+  bio             String?    @db.Text
+  profilePic      String?    @db.VarChar(255)
+  socialTwitter   String?    @db.VarChar(50)
+  socialLinkedin  String?    @db.VarChar(50)
+  socialFacebook  String?    @db.VarChar(50)
+  socialInstagram String?    @db.VarChar(50)
+  createdAt       DateTime   @default(now())
+  posts           BlogPost[]
+
+  @@map("blog_authors")
+}
+
+model BlogCategory {
+  categoryId   Int        @id @default(autoincrement())
+  name         String     @db.VarChar(50)
+  slug         String     @db.VarChar(50)
+  description  String?    @db.Text
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  primaryPosts BlogPost[] @relation("PrimaryCategory")
+  posts        BlogPost[] @relation("BlogPostToCategory")
+
+  @@map("blog_categories")
+}
+
+model BlogComment {
+  commentId      Int               @id @default(autoincrement())
+  postId         Int
+  commenterName  String            @db.VarChar(100)
+  commenterEmail String            @db.VarChar(100)
+  comment        String            @db.Text
+  status         BlogCommentStatus @default(pending)
+  commentedAt    DateTime          @default(now())
+  post           BlogPost          @relation(fields: [postId], references: [postId])
+
+  @@index([postId], map: "blog_comments_postId_fkey")
+  @@map("blog_comments")
+}
+
+model BlogPost {
+  postId          Int            @id @default(autoincrement())
+  authorId        Int
+  title           String         @db.VarChar(200)
+  content         String         @db.Text
+  excerpt         String?        @db.Text
+  featuredImage   String?        @db.VarChar(255)
+  slug            String         @unique @db.VarChar(200)
+  status          BlogPostStatus @default(draft)
+  isFeatured      Boolean        @default(false) @map("is_featured")
+  views           Int            @default(0)
+  metaTitle       String?        @db.VarChar(200)
+  metaDescription String?        @db.Text
+  publishDate     DateTime?      @map("publish_date")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  categoryId      Int?           @map("category_id")
+  comments        BlogComment[]
+  author          BlogAuthor     @relation(fields: [authorId], references: [authorId])
+  primaryCategory BlogCategory?  @relation("PrimaryCategory", fields: [categoryId], references: [categoryId])
+  categories      BlogCategory[] @relation("BlogPostToCategory")
+  tags            BlogTag[]      @relation("BlogPostToTag")
+
+  @@index([authorId], map: "blog_posts_authorId_fkey")
+  @@index([categoryId], map: "blog_posts_category_id_fkey")
+  @@map("blog_posts")
+}
+
+model BlogTag {
+  tagId     Int        @id @default(autoincrement())
+  name      String     @db.VarChar(50)
+  slug      String     @db.VarChar(50)
+  createdAt DateTime   @default(now())
+  posts     BlogPost[] @relation("BlogPostToTag")
+
+  @@map("blog_tags")
+}
+
+enum BlogPostStatus {
+  draft
+  published
+  scheduled
+}
+
+enum BlogCommentStatus {
+  pending
+  approved
+  rejected
+}
+
+
+model NavBarSettings {
+  id        Int      @id @default(autoincrement())
+  // Store entire navbar structure as JSON
+  // This allows flexibility - fields can be added/removed without schema changes
+  navbarData Json    @map("navbar_data")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("navbar_settings")
+}
+
+
+model SiteSettings {
+  id                   Int      @id @default(autoincrement())
+  siteTitle            String?  @map("site_title") @db.VarChar(200)
+  siteDescription      String?  @map("site_description") @db.Text
+  affiliateDisclaimer  String?  @map("affiliate_disclaimer") @db.Text
+  socialFacebook       String?  @map("social_facebook") @db.VarChar(255)
+  socialInstagram      String?  @map("social_instagram") @db.VarChar(255)
+  socialTwitter        String?  @map("social_twitter") @db.VarChar(255)
+  pageMeta             Json?    @map("page_meta")
+  categoryContent      Json?    @map("category_content")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
+
+
+model HomepageSettings {
+  id                      Int      @id @default(autoincrement())
+  
+  // Hero Section
+  heroTitle               String?  @default("Online Coupons and Promo Codes") @map("hero_title") @db.VarChar(255)
+  heroStoreIds            Json?    @map("hero_store_ids")
+  
+  // Today's Top Coupons Section
+  topCouponsTitle         String?  @default("Today's Top Coupons and Discount Codes") @map("top_coupons_title") @db.VarChar(255)
+  topCouponsDescription   String?  @map("top_coupons_description") @db.Text
+  maxCouponsDisplay       Int      @default(10) @map("max_coupons_display")
+  featuredCouponIds       Json?    @map("featured_coupon_ids")
+  
+  // Featured Articles Section
+  featuredArticlesTitle   String?  @default("Featured Articles") @map("featured_articles_title") @db.VarChar(255)
+  featuredBlogPostIds     Json?    @map("featured_blog_post_ids")
+  
+  // Store Sections
+  featuredStoreIds        Json?    @map("featured_store_ids")
+  topStoresTitle          String?  @default("Our Top Stores") @map("top_stores_title") @db.VarChar(255)
+  topStoreIds             Json?    @map("top_store_ids")
+  popularStoresTitle      String?  @default("Popular Stores") @map("popular_stores_title") @db.VarChar(255)
+  popularStoreIds         Json?    @map("popular_store_ids")
+  
+  // Alphabetical Index
+  showAlphabeticalIndex   Boolean  @default(true) @map("show_alphabetical_index")
+  alphabeticalIndexTitle  String?  @default("Coupon Stores by Letter:") @map("alphabetical_index_title") @db.VarChar(255)
+  
+  // Timestamps
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  @@map("homepage_settings")
+}

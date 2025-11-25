@@ -1,7 +1,7 @@
 // src/controllers/admin.controller.js
 // COMPLETE IMPROVED FILE - Replace your entire controller file with this
 
-import { adminLoginSchema, createBlogAuthorSchema, updateBlogAuthorSchema, createBlogCategorySchema, updateBlogCategorySchema, createBlogTagSchema, updateBlogTagSchema, createBlogPostSchema, updateBlogPostSchema, createBlogCommentSchema, updateBlogCommentSchema } from '../validations/admin.validation.js';
+import { adminLoginSchema, createBlogAuthorSchema, updateBlogAuthorSchema, createBlogCategorySchema, updateBlogCategorySchema, createBlogTagSchema, updateBlogTagSchema, createBlogPostSchema, updateBlogPostSchema, createBlogCommentSchema, updateBlogCommentSchema, updateSiteSettingsSchema, updateHomepageSettingsSchema} from '../validations/admin.validation.js';
 import { createUserSchema } from '../validations/user.validation.js';
 import * as adminService from '../services/admin.service.js';
 import { success, error } from '../utils/response.js';
@@ -16,6 +16,7 @@ export const login = async (req, res) => {
     const result = await adminService.adminLogin(input);
     success(res, result, 200);
   } catch (err) {
+    console.error('[Admin Login] Error:', err);
     error(res, err.message, 401);
   }
 };
@@ -666,5 +667,209 @@ export const deleteCouponAdmin = async (req, res) => {
     success(res, { message: 'Coupon deleted' }, 200);
   } catch (err) {
     error(res, err.message, 400);
+  }
+};
+
+// ════════════════════════════════════════════════════════════════════════════════
+// SITE SETTINGS CONTROLLERS
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const getSiteSettings = async (req, res) => {
+  try {
+    const settings = await adminService.getSiteSettings();
+    success(res, settings, 200);
+  } catch (err) {
+    console.error('[Settings] Get error:', err);
+    error(res, err.message || 'Failed to fetch settings', 500);
+  }
+};
+
+export const updateSiteSettings = async (req, res) => {
+  try {
+    console.log('[Settings] Update request:', req.body);
+    
+    const validated = updateSiteSettingsSchema.parse(req.body);
+    const settings = await adminService.updateSiteSettings(validated);
+    
+    console.log('[Settings] Updated successfully');
+    success(res, settings, 200);
+  } catch (err) {
+    console.error('[Settings] Update error:', err);
+    
+    if (err.name === 'ZodError') {
+      const errorMessages = err.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+      return error(res, `Validation failed: ${errorMessages}`, 400);
+    }
+    
+    error(res, err.message || 'Failed to update settings', 400);
+  }
+};
+
+// ════════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE SETTINGS CONTROLLERS
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const getHomepageSettings = async (req, res) => {
+  try {
+    const settings = await adminService.getHomepageSettings();
+    success(res, settings, 200);
+  } catch (err) {
+    console.error('[Homepage Settings] Get error:', err);
+    error(res, err.message || 'Failed to fetch homepage settings', 500);
+  }
+};
+
+export const updateHomepageSettings = async (req, res) => {
+  try {
+    console.log('[Homepage Settings] Update request:', req.body);
+    
+    const validated = updateHomepageSettingsSchema.parse(req.body);
+    const settings = await adminService.updateHomepageSettings(validated);
+    
+    console.log('[Homepage Settings] Updated successfully');
+    success(res, settings, 200);
+  } catch (err) {
+    console.error('[Homepage Settings] Update error:', err);
+    
+    if (err.name === 'ZodError') {
+      const errorMessages = err.errors.map(e => `${e.path.join('.')}: ${e.message}`).join('; ');
+      return error(res, `Validation failed: ${errorMessages}`, 400);
+    }
+    
+    error(res, err.message || 'Failed to update homepage settings', 400);
+  }
+};
+
+/**
+ * Public API - Get Homepage Data with populated stores, coupons, articles
+ */
+export const getHomepageData = async (req, res) => {
+  try {
+    const data = await adminService.getHomepageData();
+    success(res, data, 200);
+  } catch (err) {
+    console.error('[Homepage Data] Get error:', err);
+    error(res, err.message || 'Failed to fetch homepage data', 500);
+  }
+};
+
+// ════════════════════════════════════════════════════════════════════════════════
+// CATEGORY CONTROLLERS - Add to end of admin.controller.js
+// ════════════════════════════════════════════════════════════════════════════════
+
+export const getCategories = async (req, res) => {
+  try {
+    const search = req.query.search;
+    const categories = await adminService.getAllCategories(search);
+    success(res, categories, 200);
+  } catch (err) {
+    error(res, err.message, 500);
+  }
+};
+
+export const getCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const category = await adminService.getCategoryById(id);
+    if (!category) throw new Error('Category not found');
+    success(res, category, 200);
+  } catch (err) {
+    error(res, err.message, 404);
+  }
+};
+
+export const createCategory = async (req, res) => {
+  try {
+    const { name, slug, description } = req.body;
+    
+    if (!name || !slug) {
+      return error(res, 'Name and slug are required', 400);
+    }
+
+    const category = await adminService.createCategory({ name, slug, description });
+    success(res, category, 201);
+  } catch (err) {
+    error(res, err.message, 400);
+  }
+};
+
+export const updateCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, slug, description } = req.body;
+    
+    const category = await adminService.updateCategory(id, { name, slug, description });
+    success(res, category, 200);
+  } catch (err) {
+    error(res, err.message, 400);
+  }
+};
+
+export const deleteCategory = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await adminService.deleteCategory(id);
+    success(res, { message: 'Category deleted successfully' }, 200);
+  } catch (err) {
+    error(res, err.message, 400);
+  }
+};
+
+
+export const getNavBarSettings = async (req, res) => {
+  try {
+    console.log('[NavBar Settings] Get request received');
+    
+    const navbarData = await adminService.getNavBarSettings();
+    
+    console.log('[NavBar Settings] Retrieved successfully');
+    
+    return res.json({
+      success: true,
+      data: navbarData,
+    });
+  } catch (err) {
+    console.error('[NavBar Settings] Get error:', err);
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Failed to fetch navbar settings',
+    });
+  }
+};
+
+
+
+export const updateNavBarSettings = async (req, res) => {
+  try {
+    console.log('[NavBar Settings] Update request received');
+    console.log('[NavBar Settings] Data:', JSON.stringify(req.body, null, 2));
+    
+    // The request body should contain the entire navbar structure
+    const navbarData = req.body;
+    
+    // Validate that the structure contains required fields
+    if (!navbarData || typeof navbarData !== 'object') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid navbar data structure',
+      });
+    }
+    
+    // Update settings
+    const settings = await adminService.updateNavBarSettings(navbarData);
+    
+    console.log('[NavBar Settings] Updated successfully');
+    
+    return res.json({
+      success: true,
+      message: 'Navbar settings updated successfully',
+      data: settings,
+    });
+  } catch (err) {
+    console.error('[NavBar Settings] Update error:', err);
+    return res.status(400).json({
+      success: false,
+      message: err.message || 'Failed to update navbar settings',
+    });
   }
 };

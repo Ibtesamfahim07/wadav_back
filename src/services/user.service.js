@@ -91,8 +91,8 @@ export const deleteStore = async ({ userId, storeId }) => {
   return { message: 'Store deleted successfully' };
 };
 
-// === ADD COUPON - UPDATED WITH EXPIRY & ACTIVE ===
-export const addCoupon = async ({ userId, title, code, discount, description, storeId, expiryDate, active }) => {
+// === ADD COUPON - WITH VERIFIED ===
+export const addCoupon = async ({ userId, title, code, discount, description, storeId, expiryDate, active, verified }) => {
   const store = await prisma.store.findFirst({
     where: { id: storeId, userId: userId },
   });
@@ -114,6 +114,7 @@ export const addCoupon = async ({ userId, title, code, discount, description, st
       storeId: store.id,
       expiryDate: expiryDate ? new Date(expiryDate) : null,
       active: active ?? true,
+      verified: verified ?? false,  // NEW FIELD
     },
   });
 
@@ -125,8 +126,8 @@ export const addCoupon = async ({ userId, title, code, discount, description, st
   return { message: 'Coupon added successfully', coupon };
 };
 
-// === UPDATE COUPON - UPDATED WITH EXPIRY & ACTIVE ===
-export const updateCoupon = async ({ userId, couponId, title, code, discount, description, storeId, expiryDate, active }) => {
+// === UPDATE COUPON - WITH VERIFIED ===
+export const updateCoupon = async ({ userId, couponId, title, code, discount, description, storeId, expiryDate, active, verified }) => {
   const store = await prisma.store.findFirst({
     where: { id: storeId, userId: userId },
   });
@@ -156,6 +157,7 @@ export const updateCoupon = async ({ userId, couponId, title, code, discount, de
       storeId,
       expiryDate: expiryDate ? new Date(expiryDate) : null,
       active: active ?? true,
+      verified: verified ?? false,  // NEW FIELD
     },
   });
 

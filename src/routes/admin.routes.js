@@ -8,7 +8,7 @@ import prisma from '../config/database.js';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import { fileURLToPath } from 'url';
-import path from 'path';
+import path from 'path';    
 import fs from 'fs';
 
 const router = express.Router();
@@ -306,5 +306,46 @@ router.get('/coupons', adminCtrl.getAllCoupons);
 router.post('/coupons', adminCtrl.createCouponAdmin);
 router.put('/coupons/:id', adminCtrl.updateCouponAdmin);
 router.delete('/coupons/:id', adminCtrl.deleteCouponAdmin);
+
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// CATEGORY ROUTES - Add to admin.routes.js (after COUPON ROUTES section)
+// ════════════════════════════════════════════════════════════════════════════════
+
+router.get('/categories', adminCtrl.getCategories);
+router.get('/categories/:id', adminCtrl.getCategory);
+router.post('/categories', adminCtrl.createCategory);
+router.put('/categories/:id', adminCtrl.updateCategory);
+router.delete('/categories/:id', adminCtrl.deleteCategory);
+
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// SITE SETTINGS ROUTES
+// ════════════════════════════════════════════════════════════════════════════════
+
+router.get('/settings', adminCtrl.getSiteSettings);
+router.put('/settings', adminCtrl.updateSiteSettings);
+router.get('/settings', adminCtrl.getSiteSettings);
+
+// ════════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE SETTINGS ROUTES
+// ════════════════════════════════════════════════════════════════════════════════
+
+// Admin routes (for managing settings)
+router.get('/homepage-settings', adminCtrl.getHomepageSettings);
+router.put('/homepage-settings', adminCtrl.updateHomepageSettings);
+
+// Public route (for frontend to get populated homepage data)
+router.get('/homepage-data', adminCtrl.getHomepageData);
+
+
+// ════════════════════════════════════════════════════════════════════════════════
+// NAVBAR SETTINGS ROUTES
+// ════════════════════════════════════════════════════════════════════════════════
+
+router.get('/navbar-settings', adminCtrl.getNavBarSettings);
+router.put('/navbar-settings', adminCtrl.updateNavBarSettings);
 
 export default router;
